@@ -22,3 +22,6 @@ htmlcov/
 .env
 *.pem
 *.key
+
+# Public test key for the evidence test vectors (derived from a public string, not a secret)
+!examples/evidence/node.pub.pem
