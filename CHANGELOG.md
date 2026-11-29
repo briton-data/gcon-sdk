@@ -11,7 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `py.typed` marker, so type checkers use the SDK's type hints.
 - Project metadata: authors, URLs, keywords and classifiers.
 - `examples/` with a submit-and-check-receipt script and a replicated-job script.
-- `gcon_sdk.evidence` and the `gcon-verify` command: check a receipt's worker attestation yourself, using only the node's public key. Install with `pip install "gcon-sdk[verify]"`.
+- `gcon_sdk.evidence` and the `gcon-verify` command: check a receipt's worker attestation yourself, using only the node's public key. Install with `pip install -e "sdk[verify]"`.
 - `spec/EVIDENCE_FORMAT.md`: draft v0.1 of the evidence record format, with test vectors in `examples/evidence/`.
 - Tests for the evidence verifier in `tests/`.
 

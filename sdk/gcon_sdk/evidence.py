@@ -13,7 +13,7 @@ Usage:
 
 Exit codes: 0 = all checks passed, 1 = a check failed, 2 = bad input.
 
-Install: pip install "gcon-sdk[verify]"
+Install: pip install -e "sdk[verify]"
 """
 from __future__ import annotations
 

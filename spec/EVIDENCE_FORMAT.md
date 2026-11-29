@@ -92,7 +92,7 @@ Do not store a "verified" flag in a record. Check every time.
 ## 9. Reference verifier and test vectors
 
 ```bash
-pip install "gcon-sdk[verify]"
+pip install -e "sdk[verify]"
 gcon-verify examples/evidence/valid_legacy.json --key examples/evidence/node.pub.pem
 ```
 
