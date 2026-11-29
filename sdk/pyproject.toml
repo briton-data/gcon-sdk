@@ -37,6 +37,13 @@ dependencies = [
     "requests>=2.28.0",
 ]
 
+[project.optional-dependencies]
+# Needed only to verify receipts yourself (gcon_sdk.evidence, gcon-verify).
+verify = ["cryptography>=41.0"]
+
+[project.scripts]
+gcon-verify = "gcon_sdk.evidence:main"
+
 [project.urls]
 Homepage = "https://gcon.network"
 Repository = "https://github.com/briton-data/gcon-sdk"
