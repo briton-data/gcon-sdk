@@ -151,7 +151,11 @@ class GconClient:
                     callback_url: Optional[str] = None,
                     verify: Optional[Dict[str, Any]] = None,
                     idempotency_key: Optional[str] = None,
-                    client_reference: Optional[str] = None) -> Dict[str, Any]:
+                    client_reference: Optional[str] = None,
+                    confirm_rerun: bool = False,
+                    code_bundle: Optional[str] = None,
+                    github: Optional[str] = None,
+                    include_repo_in_receipt: bool = False) -> Dict[str, Any]:
         """
         Submit a new job to the cluster.
 
@@ -163,6 +167,17 @@ class GconClient:
         `client_reference=` explicitly to set the label and ignore `job_id`.
 
         `kind`/`requires`/`stages`/`dataset_artifacts`/`callback_url`/
+        The code the command runs in is required, from one of two places (not both):
+
+            code_bundle: the hash `upload_code_bundle()` returned for the code you uploaded.
+            github: "owner/repo@ref" (a branch, a tag or a full commit SHA). GCON fetches that commit
+                and runs the command in it; the response's `source` says which commit the ref resolved
+                to. A private repository needs `set_github_token()` first.
+            include_repo_in_receipt: with `github` only. The receipt always records the exact commit;
+                True also records the repository's name. Off by default because receipts are shared.
+
+        A command with neither is refused (GconAPIError, status_code 400).
+
         `verify` mirror the server's JobSubmitRequest exactly (see the
         GCON API reference) -- all optional, and omitted from the
         request body entirely when left as None so a plain command
@@ -214,8 +229,45 @@ class GconClient:
             payload["callback_url"] = callback_url
         if verify is not None:
             payload["verify"] = verify
+        if confirm_rerun:
+            payload["confirm_rerun"] = True
+        if code_bundle is not None:
+            payload["code_bundle"] = code_bundle
+        if github is not None:
+            payload["github"] = github
+        if include_repo_in_receipt:
+            payload["include_repo_in_receipt"] = True
         headers = {"Idempotency-Key": idempotency_key} if idempotency_key else None
         return self._request("POST", "/jobs", json=payload, headers=headers)
+
+    def upload_code_bundle(self, bundle) -> Dict[str, Any]:
+        """
+        Upload the code a job will run: a zip file, given as bytes or as the path of a .zip file. Returns
+        {"code_bundle": <sha256>, "size", "files"}; pass the hash to submit_job(code_bundle=...).
+
+        The zip is checked by the server (no absolute or ".." paths, no symbolic links, size limits) and kept for
+        your organization only. Uploading the same bytes again is harmless.
+        """
+        if not isinstance(bundle, (bytes, bytearray)):
+            with open(bundle, "rb") as fh:
+                bundle = fh.read()
+        return self._request("POST", "/code-bundles", data=bytes(bundle), headers={"Content-Type": "application/octet-stream"})
+
+    def set_github_token(self, token: str) -> Dict[str, Any]:
+        """
+        Save your organization's GitHub token, which GCON uses only to fetch the repositories your jobs name with
+        `submit_job(github=...)`. Write-only: it is stored encrypted and no call can read it back, only check
+        (`github_token_status()`) or remove (`delete_github_token()`) it. Saving again replaces it.
+        """
+        return self._request("PUT", "/github-token", json={"token": token})
+
+    def github_token_status(self) -> Dict[str, Any]:
+        """{"configured": bool, "updated_at": str or None}. Never the token."""
+        return self._request("GET", "/github-token")
+
+    def delete_github_token(self) -> Dict[str, Any]:
+        """Delete your organization's GitHub token."""
+        return self._request("DELETE", "/github-token")
 
     def get_job_attempts(self, job_id: str) -> List[Dict[str, Any]]:
         """Attempt history for a job -- attempt number, node, status
@@ -337,6 +389,25 @@ class GconClient:
         limits (`requests_per_minute` and `max_concurrent_jobs`, None = no
         limit) and how many of your jobs are in flight right now."""
         return self._request("GET", "/account/plan")
+
+    # ------------------------------------------------------------
+    # GCON-hosted workers (leases)
+    # ------------------------------------------------------------
+
+    def list_worker_leases(self) -> List[Dict[str, Any]]:
+        """GCON-hosted workers you hold or recently held (newest first)."""
+        return self._request("GET", "/workers/leases")
+
+    def request_workers(self, count: int = 1) -> List[Dict[str, Any]]:
+        """Lease `count` GCON-hosted workers. Raises GconAPIError: 403 if
+        your plan includes none or you are at its limit, 409 if not enough
+        are free right now."""
+        return self._request("POST", "/workers/leases", json={"count": count})
+
+    def release_worker(self, lease_id: str) -> Dict[str, Any]:
+        """Release a hosted worker: it finishes its current job, is cleaned
+        and goes back to GCON."""
+        return self._request("DELETE", f"/workers/leases/{lease_id}")
 
     # ------------------------------------------------------------
     # Billing (read-only)
