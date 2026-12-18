@@ -19,6 +19,8 @@ Non-goals: proving the job's output is correct, hiding job data, or describing G
 | `agent_id` | string | Node recorded as having run the job. |
 | `status` | string | Outcome, for example `completed` or `failed`. |
 | `output_hash` | string | SHA-256 hex digest of the job output. |
+| `output` | string | Optional. The job's output (a replica's own output, on a replica receipt). Counts only if it is not cut short (a value ending `... (truncated)` is not the full output). |
+| `issued_at` | string | Optional. When GCON issued the receipt. Not signed by the node. |
 | `worker_attestation` | object | The independently verifiable part (section 3). |
 
 Other fields on a receipt, such as `proof`, `usage` and `assurance`, are issued by GCON and are not covered by this document.
@@ -76,6 +78,11 @@ In `jcs` payloads every value must be a string, an integer in the range ±(2^53 
 4. If a registered key is given, `public_key_pem` must equal it, ignoring whitespace. If none is given, fail unless an integrity-only check was requested.
 5. Verify the Ed25519 signature over the canonical payload bytes.
 6. The payload must agree with the receipt: `job_id`, `node_id` with `agent_id`, `status` and `output_hash`.
+7. Optional checks. If the full `output` is present, its SHA-256 must equal `output_hash`. If the verifier knows the submitted command, its SHA-256 must equal the payload's `job_spec_hash`. `issued_at` must not be earlier than the payload's `timestamp` by more than a few minutes of clock skew.
+
+### 6.1 Replicas
+
+Given the receipts of one replicated job, a verifier checks each as above, then that they have the same `job_id` and `job_spec_hash`, come from different `agent_id`s that signed with different keys, and agree. Agreement means equal `output_hash`, or, if the verifier chose a tolerance, outputs (each matching its signed `output_hash`) that match under it: the text around the numbers and every integer identical, and the other numbers within an absolute tolerance or a cosine similarity (reference: `sdk/gcon_sdk/compare.py`, vectors in `tests/compare_vectors.json`). The tolerance recorded in `execution_proof` is not signed by the nodes, so a verifier takes it from its own caller.
 
 Do not store a "verified" flag in a record. Check every time.
 

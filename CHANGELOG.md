@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Replica comparison with a tolerance, for float differences between chips: `verify={"replicas": 2, "atol": 1e-4}` or `verify={"replicas": 2, "mode": "cosine_similarity", "threshold": 0.999}`. `gcon_sdk.compare` applies the same rules offline.
+- `gcon-verify` now takes several receipts and checks that the replicas are independent and agree (`--atol` or `--cosine`), and on any receipt checks that the output on it matches the signed hash, that the node signed your `--command`, and that the timestamps are consistent.
+- `gcon-simulate`: run a command twice locally, or compare two saved outputs, and see whether a tolerance would accept the difference. `examples/jobs/embed_demo.py` is a dependency-free input.
+- `submit_job` takes `code_bundle`, `github`, `include_repo_in_receipt` and `confirm_rerun`; new `upload_code_bundle`, GitHub token and worker-lease methods. These had been missing, and the server refuses a job that names no code.
+
 - `py.typed` marker, so type checkers use the SDK's type hints.
 - Project metadata: authors, URLs, keywords and classifiers.
 - `examples/` with a submit-and-check-receipt script and a replicated-job script.
@@ -17,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The README, SDK README and examples submitted jobs with no code, which the server refuses. They now upload code first.
 - The CI workflow now installs the SDK before running the tests.
 
 ## [1.0.0] - 2026-10-13

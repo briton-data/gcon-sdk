@@ -38,7 +38,8 @@ client = GconClient(
 ```python
 # GCON generates the job id and returns it. The first argument is only
 # your own label, stored as `client_reference`.
-submitted = client.submit_job("job-42", "python train.py")
+code = client.upload_code_bundle("code.zip")["code_bundle"]   # every job needs code (or github=...)
+submitted = client.submit_job("job-42", "python train.py", code_bundle=code)
 job = client.get_job(submitted["job_id"])
 print(job["status"])            # pending -> running -> completed or failed
 
@@ -57,26 +58,30 @@ Act on a result only when `receipt["assurance"]["level"]` is `"verified"`. The o
 
 ```python
 # Needs a GPU
-client.submit_job("job-gpu-1", "python train.py",
+client.submit_job("job-gpu-1", "python train.py", code_bundle=code,
                   kind="resourced", requires={"gpu": True, "min_vram_gb": 12})
 
 # Reports progress checkpoints
-client.submit_job("job-staged-1", "python long_pipeline.py",
+client.submit_job("job-staged-1", "python long_pipeline.py", code_bundle=code,
                   kind="staged", stages={"expected": 5})
 
 # Run on 2 machines and compare results
-client.submit_job("job-verified-1", "python critical_calc.py",
-                  verify={"replicas": 2})
+client.submit_job("job-verified-1", "python eval.py", code_bundle=code,
+                  verify={"replicas": 2, "atol": 1e-4})
+
+# ...or compare embeddings by cosine similarity
+client.submit_job("job-verified-2", "python embed.py", code_bundle=code,
+                  verify={"replicas": 2, "mode": "cosine_similarity", "threshold": 0.999})
 
 # Retry a submission safely after a timeout: reuse the same key
-client.submit_job("job-42", "python train.py", idempotency_key="my-unique-key")
+client.submit_job("job-42", "python train.py", code_bundle=code, idempotency_key="my-unique-key")
 
 # Cancel or retry
 client.cancel_job(submitted["job_id"])
 client.retry_job(submitted["job_id"])
 ```
 
-For a replicated job, replicas agree only if their output is identical. A disputed job still has status `completed`, so check `job["verification"]["outcome"]` (`"agreed"`, `"disputed"` or `"unavailable"`) before using the result.
+For a replicated job, replicas agree only if their printed output is identical, or within the `atol` / cosine `threshold` you set. The [README](../README.md#run-it-on-two-machines-and-compare-ai-and-gpu-work) explains what is compared. A disputed job still has status `completed`, so check `job["verification"]["outcome"]` (`"agreed"`, `"disputed"` or `"unavailable"`) before using the result.
 
 ## Workflows
 
@@ -84,8 +89,8 @@ Chain jobs so one starts only after another succeeds. In a workflow, each `job_i
 
 ```python
 client.submit_workflow("wf-1", jobs=[
-    {"job_id": "fetch", "command": "python fetch.py"},
-    {"job_id": "train", "command": "python train.py", "depends_on": ["fetch"]},
+    {"job_id": "fetch", "command": "python fetch.py", "code_bundle": code},
+    {"job_id": "train", "command": "python train.py", "code_bundle": code, "depends_on": ["fetch"]},
 ])
 
 print(client.list_workflows())

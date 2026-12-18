@@ -1,17 +1,22 @@
 """Run one job on two independent nodes and compare their results.
 
-Use this for work where a wrong answer is costly. The replicas agree only if
-their output is identical, so the command must be deterministic: no
-timestamps, random numbers or other values that change between runs.
+Use this for work where a wrong answer is costly, or where different chips can
+give slightly different numbers. The job prints a small "embedding"; the
+replicas agree if its numbers have a cosine similarity of at least 0.999. The
+command must print only results: no timestamps, device names or other text that
+changes between runs. You need at least two free workers.
 
 Usage:
     export GCON_URL="<your GCON service URL>"
     export GCON_KEY="gcon_..."
     python examples/02_replicated_job.py
 """
+import io
 import os
+import pathlib
 import sys
 import time
+import zipfile
 
 from gcon_sdk import GconClient, GconAPIError
 
@@ -30,14 +35,24 @@ def wait_for_job(client, job_id, timeout=600):
     return job
 
 
+def make_bundle():
+    """A zip holding jobs/embed_demo.py, the job both replicas run."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as bundle:
+        bundle.write(pathlib.Path(__file__).parent / "jobs" / "embed_demo.py", "embed_demo.py")
+    return buffer.getvalue()
+
+
 def main():
     client = GconClient(api_key=os.environ["GCON_KEY"], base_url=os.environ["GCON_URL"])
 
     try:
+        code = client.upload_code_bundle(make_bundle())["code_bundle"]
         submitted = client.submit_job(
             "replicated-1",
-            "echo result: 42",
-            verify={"replicas": 2},
+            "python embed_demo.py",
+            code_bundle=code,
+            verify={"replicas": 2, "mode": "cosine_similarity", "threshold": 0.999},
         )
         job = wait_for_job(client, submitted["job_id"])
     except GconAPIError as e:

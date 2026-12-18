@@ -5,7 +5,8 @@ Short scripts that show the SDK end to end. Each one submits a real job, so they
 | Script | What it shows |
 |---|---|
 | [`01_submit_and_check_receipt.py`](01_submit_and_check_receipt.py) | Submit a job, wait for it to finish, read its receipt and act only on a `verified` verdict. |
-| [`02_replicated_job.py`](02_replicated_job.py) | Run a job on two independent nodes, check that the replicas agree, then check the receipt verdict. |
+| [`02_replicated_job.py`](02_replicated_job.py) | Run a job on two independent nodes, check that the replicas agree within a cosine-similarity tolerance, then check the receipt verdict. |
+| [`jobs/embed_demo.py`](jobs/embed_demo.py) | The job example 02 runs, and a dependency-free input for `gcon-simulate` (see the README). |
 
 ## Before you run them
 
@@ -16,7 +17,8 @@ Short scripts that show the SDK end to end. Each one submits a real job, so they
    pip install -e sdk/
    ```
 
-3. Set your service URL and API key. Keep the key out of source control.
+3. Make sure you have a worker (`client.request_workers(1)`, or enroll your own; example 02 needs two free ones).
+4. Set your service URL and API key. Keep the key out of source control.
 
    ```bash
    export GCON_URL="<your GCON service URL>"

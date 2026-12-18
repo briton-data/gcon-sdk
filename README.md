@@ -73,14 +73,36 @@ The response contains your API key. It is shown once, so save it.
 export GCON_KEY="gcon_..."
 ```
 
-**2. Submit a job**
+**2. Request a worker**
+
+Jobs run on workers that belong to your organization. Lease a GCON-hosted one (it runs your jobs, and only yours, until you release it):
 
 ```bash
+curl -X POST $GCON_URL/api/v1/workers/leases \
+  -H "Authorization: Bearer $GCON_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"count":1}'
+```
+
+`403` means your plan includes no hosted workers or you are at its limit. `409` means fewer than `count` are free right now. You can also enroll your own workers instead.
+
+**3. Submit a job**
+
+A job is a command run inside your code, so upload the code first (one zip file) and submit with the hash it returns:
+
+```bash
+(cd my-project && zip -r ../code.zip . -x '.git/*')
+curl -X POST $GCON_URL/api/v1/code-bundles \
+  -H "Authorization: Bearer $GCON_KEY" -H "Content-Type: application/octet-stream" --data-binary @code.zip
+# {"code_bundle": "<hash>", "size": ..., "files": ...}
+
 curl -X POST $GCON_URL/api/v1/jobs \
   -H "Authorization: Bearer $GCON_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"client_reference":"hello-1","command":"echo hello from GCON"}'
+  -d '{"client_reference":"hello-1","command":"python eval.py","code_bundle":"<hash>"}'
 ```
+
+The command runs in `/work`, where your code was unpacked. Files it writes to `/gcon_io/outputs` come back with the receipt (`GET /jobs/<job_id>/outputs`).
 
 The response contains the `job_id` GCON generated. Use it to follow the job:
 
@@ -90,7 +112,7 @@ curl $GCON_URL/api/v1/jobs/<job_id> -H "Authorization: Bearer $GCON_KEY"
 
 A job goes `pending`, then `running`, then `completed` or `failed`. A successful job has a `receipt_id`.
 
-**3. Read the receipt**
+**4. Read the receipt**
 
 ```bash
 curl $GCON_URL/api/v1/receipts/<receipt_id> -H "Authorization: Bearer $GCON_KEY"
@@ -107,7 +129,10 @@ from gcon_sdk import GconClient
 
 client = GconClient(api_key="gcon_...", base_url="<your GCON service URL>")
 
-submitted = client.submit_job("hello-1", "echo hello from GCON")  # "hello-1" is your own label
+client.request_workers(1)  # once: lease a GCON-hosted worker
+
+bundle = client.upload_code_bundle("code.zip")  # your code, zipped
+submitted = client.submit_job("hello-1", "python eval.py", code_bundle=bundle["code_bundle"])  # "hello-1" is your own label
 job = client.get_job(submitted["job_id"])
 print(job["status"], job["output"])
 
@@ -143,6 +168,7 @@ Abridged. Values are illustrative.
     "verified": true,
     "node_id": "node-id",
     "job_spec_hash": "<hash>",
+    "payload": { "job_id": "…", "output_hash": "<hash>", "timestamp": "…", "…": "what the node signed" },
     "attempt_id": "…",
     "execution_backend": "docker",
     "signature": "<node's own Ed25519 signature>",
@@ -188,23 +214,89 @@ Act on a result only when `receipt["assurance"]["level"]` is `"verified"`.
 
 ```python
 # Needs a GPU: only runs on a worker that has one
-client.submit_job("train-1", "python train.py",
+client.submit_job("train-1", "python train.py", code_bundle=code,
                   kind="resourced", requires={"gpu": True, "min_vram_gb": 12})
 
-# Run on 2 machines and compare results
-client.submit_job("calc-1", "python critical_calc.py", verify={"replicas": 2})
+# Run on 2 machines and compare results (tolerances: see the next section)
+client.submit_job("eval-1", "python eval.py", code_bundle=code, verify={"replicas": 2, "atol": 1e-4})
 
 # Chain jobs: "train" starts only after "fetch" succeeds
 client.submit_workflow("wf-1", jobs=[
-    {"job_id": "fetch", "command": "python fetch.py"},
-    {"job_id": "train", "command": "python train.py", "depends_on": ["fetch"]},
-])
+    {"job_id": "fetch", "command": "python fetch.py", "code_bundle": code},
+    {"job_id": "train", "command": "python train.py", "code_bundle": code, "depends_on": ["fetch"]},
+])   # every job needs code: `code` is the hash from upload_code_bundle()
 
 client.cancel_job(job_id)
 client.retry_job(job_id)
 ```
 
-For a replicated job, replicas agree only if their output is identical. A disputed job still has status `completed`, so check `job["verification"]["outcome"]` (`"agreed"`, `"disputed"` or `"unavailable"`) before using the result.
+For a replicated job, replicas agree only if their printed output is identical (or within the tolerance you set) and, for a job that runs uploaded code, the files they write are too. A disputed job still has status `completed`, so check `job["verification"]["outcome"]` (`"agreed"`, `"disputed"` or `"unavailable"`) before using the result.
+
+## Run it on two machines and compare (AI and GPU work)
+
+The same model can print slightly different numbers on different chips, and a bad GPU, a driver bug or a framework change looks exactly the same. Run the job on 2 workers and let GCON compare, with a tolerance that fits floating-point noise:
+
+```python
+code = client.upload_code_bundle("code.zip")["code_bundle"]
+
+# Release gate: is the new model's score real, or one lucky machine?
+client.submit_job("release-gate", "python eval.py", code_bundle=code,
+                  kind="resourced", requires={"gpu": True},
+                  verify={"replicas": 2, "atol": 1e-4})
+
+# Embeddings after a driver or framework upgrade: same direction, not necessarily the same bits
+client.submit_job("embed-check", "python embed.py", code_bundle=code,
+                  kind="resourced", requires={"gpu": True},
+                  verify={"replicas": 2, "mode": "cosine_similarity", "threshold": 0.999})
+```
+
+- `atol`: every non-integer number must be within that distance of its twin. `cosine_similarity`: all non-integer numbers, read in order as one vector, must reach the threshold (default 0.999). Cosine ignores overall scale and can hide one badly wrong value in a long vector, so use `atol` when each value matters.
+- Print only results to standard output, ideally with `json.dumps`. The text around the numbers and every integer (class ids, token ids, counts) must still be identical, so keep device names, timings and logs out of it (standard error is not compared). `NaN` or `inf` is always a dispute.
+- Without a tolerance, replicas must match exactly. The verdict is on the job (`job["verification"]`) and in the receipt (`assurance`). Files a job writes are still compared byte for byte.
+- GCON runs the replicas on any 2 free workers that meet `requires`. It does not choose different chip makers for you.
+
+## Check a result yourself
+
+`gcon-verify` re-checks a receipt on your own machine, without asking GCON. Install it from this repository (it is not on PyPI yet):
+
+```bash
+pip install -e "sdk[verify]"
+```
+
+Save each replica's receipt (`GET /receipts/<receipt_id>`; the job's `receipt["replicas"]` lists them) and give the public key of the node that ran it. A node keeps its signing key in its certificate directory (`agent-<node>.ed25519.key.pem`); derive the public key with `openssl pkey -in <that file> -pubout -out node-a.pub.pem`.
+
+```bash
+# One receipt: the node's signature, the output hash, that the node ran your command, the timestamps
+gcon-verify receipt.json --key node-a.pub.pem --command "python eval.py"
+
+# Replicas: each receipt as above, then that they are independent and agree
+gcon-verify a.json b.json --key NODE_A=node-a.pub.pem --key NODE_B=node-b.pub.pem --atol 1e-4
+```
+
+What this does and does not prove:
+
+- The node's own signature, over the hashes of the command and the output, is checked against the key you supply. A key taken from the receipt itself (`--allow-embedded-key`) only shows the record was not altered, not who signed it.
+- The output on the receipt is hashed and compared with the signed hash, so an edited output is caught. A receipt that does not carry the full output is reported as not checked.
+- Replicas must come from different nodes with different keys, for the same job and command, and must agree under the tolerance **you** pass. The mode written on a receipt is not signed by the nodes, so it is not trusted.
+- GCON's own HMAC signature cannot be checked offline; only GCON holds that key.
+- Timestamps are checked for consistency (the receipt was issued after the node signed). They do not prove the real time.
+
+## Try it before you submit: local dry run
+
+`gcon-simulate` runs your command twice on your machine and compares the output the way GCON compares replicas. Nothing is sent and no receipt is made.
+
+```bash
+# Is the job deterministic on this machine?
+gcon-simulate --atol 1e-4 -- python eval.py
+
+# CPU against GPU (hide the GPU in run A; works if your code picks its device automatically)
+gcon-simulate --env-a CUDA_VISIBLE_DEVICES= --env-b CUDA_VISIBLE_DEVICES=0 --atol 1e-4 -- python embed.py
+
+# Two machines, e.g. Nvidia and AMD: run the job on each, save the output, compare
+gcon-simulate --outputs nvidia.txt amd.txt --cosine 0.999
+```
+
+Try it with no GPU at all: `gcon-simulate --env-b GCON_DEMO_REVERSE=1 --atol 1e-4 -- python examples/jobs/embed_demo.py` adds the same numbers in two orders. It is disputed without a tolerance and agrees with one. A local run cannot tell whether the two runs really used different devices, so it shows what a tolerance would accept, not what GCON will see.
 
 ## Status
 
