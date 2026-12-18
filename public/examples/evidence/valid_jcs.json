@@ -1,0 +1,25 @@
+{
+  "agent_id": "node-test-01",
+  "input_hash": "",
+  "issued_at": "2026-11-05T10:04:13+00:00",
+  "job_id": "job-0001",
+  "output_hash": "2d04cbccc5ceafa60db11bc77d54b76fb828bb9818fe7acc4e77c3299047a66d",
+  "receipt_id": "0123456789abcdef",
+  "spec": "gcon.evidence/v0.1",
+  "status": "completed",
+  "worker_attestation": {
+    "canon": "jcs",
+    "payload": {
+      "attempt_id": "job-0001-a1",
+      "execution_backend": "docker",
+      "job_id": "job-0001",
+      "job_spec_hash": "5c3931b0d5e48a288cbf8d107c6ef9c1df784836d67548a47b56eeceee8b486b",
+      "node_id": "node-test-01",
+      "output_hash": "2d04cbccc5ceafa60db11bc77d54b76fb828bb9818fe7acc4e77c3299047a66d",
+      "status": "completed",
+      "timestamp": "2026-11-05T10:04:12+00:00"
+    },
+    "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAhlDJsllJTyXVnJXodUollOSTdqcbkctxmcxXv8h4CEQ=\n-----END PUBLIC KEY-----\n",
+    "signature": "3mY5jElaz7rSkGG/uvo+3bbJAOJdNnWFp58MQ7/BRULXSlJW/ieJh86QHvjASpmDJs7GCr0ix4hmQbGGhWJjCA=="
+  }
+}

@@ -283,10 +283,18 @@ What this does and does not prove:
 
 ## Try it before you submit: local dry run
 
-`gcon-simulate` runs your command twice on your machine and compares the output the way GCON compares replicas. Nothing is sent and no receipt is made.
+`gcon-simulate` runs a command twice on your machine and compares the output the way GCON compares replicas. Nothing is sent and no receipt is made. Start with the demo, which needs no GPU and no code of your own:
 
 ```bash
-# Is the job deterministic on this machine?
+gcon-simulate --env-b GCON_DEMO_REVERSE=1 --atol 1e-4 -- python examples/jobs/embed_demo.py
+```
+
+The demo adds the same numbers in two orders, much as a different chip would. Expected: `AGREED - within atol 0.0001`. Leave out `--atol` and it says `DISPUTED`. If `gcon-simulate` is not found after installing, run `python -m gcon_sdk.simulate` instead.
+
+Then point it at your own job. `eval.py` and `embed.py` below stand for your scripts, so use your own file names, and have them print only results (`json.dumps` is ideal):
+
+```bash
+# Is your job deterministic on this machine?
 gcon-simulate --atol 1e-4 -- python eval.py
 
 # CPU against GPU (hide the GPU in run A; works if your code picks its device automatically)
@@ -296,7 +304,7 @@ gcon-simulate --env-a CUDA_VISIBLE_DEVICES= --env-b CUDA_VISIBLE_DEVICES=0 --ato
 gcon-simulate --outputs nvidia.txt amd.txt --cosine 0.999
 ```
 
-Try it with no GPU at all: `gcon-simulate --env-b GCON_DEMO_REVERSE=1 --atol 1e-4 -- python examples/jobs/embed_demo.py` adds the same numbers in two orders. It is disputed without a tolerance and agrees with one. A local run cannot tell whether the two runs really used different devices, so it shows what a tolerance would accept, not what GCON will see.
+A local run cannot tell whether the two runs really used different devices, so it shows what a tolerance would accept, not what GCON will see.
 
 ## Status
 
