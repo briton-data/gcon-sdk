@@ -43,6 +43,7 @@ verify = ["cryptography>=41.0"]
 
 [project.scripts]
 gcon-verify = "gcon_sdk.evidence:main"
+gcon-simulate = "gcon_sdk.simulate:main"
 
 [project.urls]
 Homepage = "https://gcon.network"
