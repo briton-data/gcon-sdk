@@ -8,8 +8,8 @@ import pytest
 from gcon_sdk.compare import compare_outputs
 from gcon_sdk.simulate import main as simulate
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-VECTORS = json.loads((ROOT / "tests" / "compare_vectors.json").read_text(encoding="utf-8"))
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+VECTORS = json.loads((pathlib.Path(__file__).parent / "compare_vectors.json").read_text(encoding="utf-8"))
 DEMO = str(ROOT / "examples" / "jobs" / "embed_demo.py")
 
 

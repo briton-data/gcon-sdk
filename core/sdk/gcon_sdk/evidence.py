@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Verify the worker attestation on a GCON receipt (format draft v0.1).
+Verify the worker attestation on a GCON receipt (format draft v0.1), and, given
+the receipts of a replicated job, check that the replicas agree.
 
 Uses only the node's Ed25519 public key. It needs no GCON secret and no call
 to a GCON server. See spec/EVIDENCE_FORMAT.md for the format and for what a
@@ -9,30 +10,38 @@ passing result does and does not prove.
 Usage:
     gcon-verify receipt.json --key node.pub.pem
     gcon-verify receipt.json --allow-embedded-key      # integrity only
+    gcon-verify receipt.json --key node.pub.pem --command "python eval.py"
+    gcon-verify a.json b.json --key NODE_A=a.pem --key NODE_B=b.pem --atol 1e-4
     python -m gcon_sdk.evidence receipt.json --key node.pub.pem
 
 Exit codes: 0 = all checks passed, 1 = a check failed, 2 = bad input.
 
-Install: pip install "gcon-sdk[verify]"
+Install: pip install -e "sdk[verify]"
 """
 from __future__ import annotations
 
 import argparse
 import base64
 import binascii
+import hashlib
 import json
 import sys
 from dataclasses import dataclass, field
-from typing import Any, List, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+from .compare import compare_outputs
+
 SPEC = "gcon.evidence/v0.1"
 CANON_LEGACY = "legacy"  # json.dumps(payload, sort_keys=True): what GCON emits today
 CANON_JCS = "jcs"        # RFC 8785 (JSON Canonicalization Scheme), integers/strings only
 _MAX_SAFE_INT = 2**53 - 1
+_SHORTENED = "... (truncated)"      # how the API marks an output it did not return in full
+_CLOCK_SKEW = timedelta(minutes=5)  # between the node's clock and the server's
 
 
 # --------------------------------------------------------------------------
@@ -124,10 +133,30 @@ def _verify_signature(public_key_pem: str, message: bytes, signature_b64: str) -
         return False
 
 
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8", errors="surrogatepass")).hexdigest()
+
+
+def _full_output(receipt: dict) -> Optional[str]:
+    output = receipt.get("output")
+    if isinstance(output, str) and not output.endswith(_SHORTENED):
+        return output
+    return None
+
+
+def _time(value: Any) -> Optional[datetime]:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
 def verify_receipt(
     receipt: dict,
     registered_public_key_pem: Optional[str] = None,
     allow_embedded_key: bool = False,
+    command: Optional[str] = None,
 ) -> Result:
     """Check a receipt's worker attestation, mirroring GCON's own rules.
 
@@ -136,6 +165,7 @@ def verify_receipt(
     allow_embedded_key: verify against the key inside the receipt when no
         registered key is given. That proves the record was not altered after
         signing, but not who signed it (anyone can generate a keypair).
+    command: the command you submitted. If given, the node must have signed its hash.
     """
     res = Result()
 
@@ -194,6 +224,94 @@ def verify_receipt(
         res.add(f"payload.{pfield} == receipt.{rfield}",
                 payload.get(pfield) == receipt.get(rfield),
                 f"attestation says {payload.get(pfield)!r}, receipt says {receipt.get(rfield)!r}")
+
+    if command is not None:
+        res.add("signed command hash == your command", payload.get("job_spec_hash") == _sha256(command),
+                "the node signed a different command")
+
+    output = _full_output(receipt)
+    if output is None:
+        res.add("output matches output_hash", True,
+                note="NOT CHECKED: the receipt does not carry the full output")
+    else:
+        res.add("output matches output_hash", _sha256(output) == receipt.get("output_hash"),
+                "the output on the receipt is not what the node hashed and signed")
+
+    signed_at = _time(payload.get("timestamp"))
+    issued = receipt.get("issued_at")
+    if signed_at is None:
+        res.add("timestamps", False, f"the signed timestamp is not a date: {payload.get('timestamp')!r}")
+    elif issued is None:
+        res.add("timestamps", True, note=f"node signed at {payload.get('timestamp')}; no issued_at on receipt")
+    else:
+        issued_at = _time(issued)
+        res.add("timestamps", issued_at is not None and issued_at >= signed_at - _CLOCK_SKEW,
+                f"receipt issued_at {issued!r} is earlier than the node's signed time {payload.get('timestamp')!r}",
+                note=f"node signed at {payload.get('timestamp')}, issued at {issued}")
+    return res
+
+
+def _payload(receipt: dict) -> dict:
+    payload = (receipt.get("worker_attestation") or {}).get("payload")
+    return payload if isinstance(payload, dict) else {}
+
+
+def verify_replicas(
+    receipts: List[dict],
+    registered_keys: Optional[Dict[str, str]] = None,
+    allow_embedded_key: bool = False,
+    command: Optional[str] = None,
+    atol: Optional[float] = None,
+    cosine_threshold: Optional[float] = None,
+) -> Result:
+    """Check each replica's receipt, then that they are independent and agree.
+
+    registered_keys maps node_id to that node's registered public key.
+    Outputs must be identical unless you pass atol or cosine_threshold. The
+    mode recorded on a receipt is not signed by the nodes, so it is not used:
+    you choose how strict to be.
+    """
+    if atol is not None and cosine_threshold is not None:
+        raise ValueError("pass atol or cosine_threshold, not both")
+    res = Result()
+    keys = registered_keys or {}
+    for receipt in receipts:
+        node = str(receipt.get("agent_id"))
+        one = verify_receipt(receipt, keys.get(node), allow_embedded_key, command)
+        res.checks.extend(Check(f"{node}: {c.name}", c.ok, c.detail) for c in one.checks)
+
+    res.add("at least 2 receipts", len(receipts) >= 2, "consensus needs 2 or more")
+    res.add("same job", len({r.get("job_id") for r in receipts}) == 1, "receipts are for different jobs")
+    res.add("same command", len({_payload(r).get("job_spec_hash") for r in receipts}) == 1,
+            "the nodes signed different commands")
+    signers = ["".join(str((r.get("worker_attestation") or {}).get("public_key_pem")).split()) for r in receipts]
+    res.add("different nodes and keys",
+            len({r.get("agent_id") for r in receipts}) == len(receipts) == len(set(signers)),
+            "two receipts come from the same node or signing key, so they are not independent")
+    # Files a code-bundle job wrote. Listed in GCON's part of the receipt, not the node's.
+    files = [sorted((str(f.get("path")), str(f.get("sha256"))) for f in (r.get("proof") or {}).get("output_files") or [])
+             for r in receipts]
+    if any(files):
+        res.add("same output files", all(f == files[0] for f in files), "the replicas wrote different files")
+
+    if len({r.get("output_hash") for r in receipts}) == 1:
+        res.add("replicas agree", True, note="identical output")
+        return res
+    if atol is None and cosine_threshold is None:
+        res.add("replicas agree", False, "output hashes differ (pass atol or cosine_threshold to allow float noise)")
+        return res
+    outputs = [_full_output(r) for r in receipts]
+    if any(o is None or _sha256(o) != r.get("output_hash") for o, r in zip(outputs, receipts)):
+        res.add("replicas agree", False, "a receipt lacks the full output its node hashed, so it cannot be compared")
+        return res
+    mode, parameter = ("atol", atol) if atol is not None else ("cosine_similarity", cosine_threshold)
+    for i, first in enumerate(outputs):
+        for second in outputs[i + 1:]:
+            matches, _score, reason = compare_outputs(first, second, mode, parameter)
+            if not matches:
+                res.add("replicas agree", False, reason)
+                return res
+    res.add("replicas agree", True, note=f"within {mode} {parameter:g}")
     return res
 
 
@@ -202,26 +320,49 @@ def verify_receipt(
 # --------------------------------------------------------------------------
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="gcon-verify", description="Verify a GCON receipt's worker attestation.")
-    ap.add_argument("receipt", help="path to a receipt JSON file")
-    ap.add_argument("--key", help="path to the node's registered Ed25519 public key (PEM)")
+    ap = argparse.ArgumentParser(prog="gcon-verify", description="Verify GCON receipts offline.")
+    ap.add_argument("receipts", nargs="+", metavar="receipt",
+                    help="receipt JSON file; give one per replica to check consensus")
+    ap.add_argument("--key", action="append", default=[], metavar="[NODE_ID=]PEM",
+                    help="the node's registered Ed25519 public key; use NODE_ID=path, once per node, for replicas")
     ap.add_argument("--allow-embedded-key", action="store_true",
                     help="if no --key is given, verify against the key embedded in the receipt "
                          "(integrity only; does not prove who signed)")
+    ap.add_argument("--command", help="the command you submitted, to check the node ran that one")
+    tolerance = ap.add_mutually_exclusive_group()
+    tolerance.add_argument("--atol", type=float, help="replicas: allow numbers to differ by this much")
+    tolerance.add_argument("--cosine", type=float, metavar="THRESHOLD",
+                           help="replicas: require this cosine similarity of the numbers")
     args = ap.parse_args(argv)
 
     try:
-        with open(args.receipt, encoding="utf-8") as f:
-            receipt = json.load(f)
-        key_pem = open(args.key, encoding="utf-8").read() if args.key else None
-    except (OSError, json.JSONDecodeError) as e:
+        receipts = []
+        for path in args.receipts:
+            with open(path, encoding="utf-8-sig") as f:
+                receipts.append(json.load(f))
+        keys: Dict[Optional[str], str] = {}
+        for spec in args.key:
+            node, sep, path = spec.partition("=")
+            with open(path if sep else spec, encoding="utf-8") as f:
+                keys[node if sep else None] = f.read()
+    except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    if not isinstance(receipt, dict):
+    if not all(isinstance(r, dict) for r in receipts):
         print("error: receipt must be a JSON object", file=sys.stderr)
         return 2
 
-    result = verify_receipt(receipt, key_pem, args.allow_embedded_key)
+    if len(receipts) == 1:
+        key = keys.get(receipts[0].get("agent_id"), keys.get(None))
+        if args.key and key is None:
+            print("error: no --key given for this receipt's node", file=sys.stderr)
+            return 2
+        result = verify_receipt(receipts[0], key, args.allow_embedded_key, args.command)
+    else:
+        if None in keys:
+            print("error: with several receipts, give keys as --key NODE_ID=path", file=sys.stderr)
+            return 2
+        result = verify_replicas(receipts, keys, args.allow_embedded_key, args.command, args.atol, args.cosine)
     for c in result.checks:
         print(f"  [{'ok' if c.ok else 'FAIL'}] {c.name}" + (f" - {c.detail}" if c.detail else ""))
     print("PASS" if result.ok else "FAIL")

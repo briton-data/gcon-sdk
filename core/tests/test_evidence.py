@@ -167,7 +167,7 @@ def test_cli_exit_codes(tmp_path):
 
 # ---- committed vectors ---------------------------------------------------------
 
-VECTORS = os.path.join(os.path.dirname(__file__), "..", "examples", "evidence")
+VECTORS = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "evidence")
 
 
 def _load(name):
