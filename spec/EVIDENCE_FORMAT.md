@@ -82,7 +82,7 @@ In `jcs` payloads every value must be a string, an integer in the range ±(2^53 
 
 ### 6.1 Replicas
 
-Given the receipts of one replicated job, a verifier checks each as above, then that they have the same `job_id` and `job_spec_hash`, come from different `agent_id`s that signed with different keys, and agree. Agreement means equal `output_hash`, or, if the verifier chose a tolerance, outputs (each matching its signed `output_hash`) that match under it: the text around the numbers and every integer identical, and the other numbers within an absolute tolerance or a cosine similarity (reference: `sdk/gcon_sdk/compare.py`, vectors in `tests/compare_vectors.json`). The tolerance recorded in `execution_proof` is not signed by the nodes, so a verifier takes it from its own caller.
+Given the receipts of one replicated job, a verifier checks each as above, then that they have the same `job_id` and `job_spec_hash`, come from different `agent_id`s that signed with different keys, and agree. Agreement means equal `output_hash`, or, if the verifier chose a tolerance, outputs (each matching its signed `output_hash`) that match under it: the text around the numbers and every integer identical, and the other numbers within an absolute tolerance or a cosine similarity (reference: `core/sdk/gcon_sdk/compare.py`, vectors in `core/tests/compare_vectors.json`). The tolerance recorded in `execution_proof` is not signed by the nodes, so a verifier takes it from its own caller.
 
 Do not store a "verified" flag in a record. Check every time.
 

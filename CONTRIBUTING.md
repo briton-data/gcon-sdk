@@ -1,6 +1,6 @@
 # Contributing to the GCON SDK
 
-Thank you for helping improve the GCON Python SDK. This repository contains the SDK (`sdk/`), its documentation and the project README.
+Thank you for helping improve the GCON Python SDK. This repository contains the SDK (`core/sdk/`), its documentation and the project README.
 
 ## Before you start
 
@@ -17,7 +17,7 @@ git clone <this repository>
 cd <this repository>
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e sdk/
+pip install -e core/sdk/
 ```
 
 ## Making a change
@@ -26,7 +26,7 @@ pip install -e sdk/
 2. Keep the change small and focused. One pull request should do one thing.
 3. Keep `requests` as the only dependency, and keep the code working on Python 3.8.
 4. Follow the existing style: type hints on public methods, a short docstring on each public method, and lines of at most 100 characters.
-5. Update `sdk/README.md` if you change how the SDK is used.
+5. Update `core/sdk/README.md` if you change how the SDK is used.
 6. Check your change against a real GCON account and say how you tested it in the pull request.
 
 ### Commit messages

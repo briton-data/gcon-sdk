@@ -121,7 +121,7 @@ curl $GCON_URL/api/v1/receipts/<receipt_id> -H "Authorization: Bearer $GCON_KEY"
 ### With the Python SDK
 
 ```bash
-pip install -e sdk/
+pip install -e core/sdk/
 ```
 
 ```python
@@ -260,7 +260,7 @@ client.submit_job("embed-check", "python embed.py", code_bundle=code,
 `gcon-verify` re-checks a receipt on your own machine, without asking GCON. Install it from this repository (it is not on PyPI yet):
 
 ```bash
-pip install -e "sdk[verify]"
+pip install -e "core/sdk[verify]"
 ```
 
 Save each replica's receipt (`GET /receipts/<receipt_id>`; the job's `receipt["replicas"]` lists them) and give the public key of the node that ran it. A node keeps its signing key in its certificate directory (`agent-<node>.ed25519.key.pem`); derive the public key with `openssl pkey -in <that file> -pubout -out node-a.pub.pem`.
@@ -314,7 +314,7 @@ Proof, independent proof of what happened on a job, is not available yet. Nothin
 
 ## Documentation
 
-[Python SDK](sdk/README.md) · [Security](SECURITY.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+[Python SDK](core/sdk/README.md) · [Security](SECURITY.md) · [Examples](examples/README.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## Security
 

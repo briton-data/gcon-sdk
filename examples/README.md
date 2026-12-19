@@ -10,11 +10,11 @@ Short scripts that show the SDK end to end. Each one submits a real job, so they
 
 ## Before you run them
 
-1. Create an account and an API key. See [Get an API key](../sdk/README.md#get-an-api-key).
+1. Create an account and an API key. See [Get an API key](../core/sdk/README.md#get-an-api-key).
 2. Install the SDK from the repository root:
 
    ```bash
-   pip install -e sdk/
+   pip install -e core/sdk/
    ```
 
 3. Make sure you have a worker (`client.request_workers(1)`, or enroll your own; example 02 needs two free ones).
