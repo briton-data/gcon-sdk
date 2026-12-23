@@ -1,6 +1,6 @@
 # GCON Python SDK
 
-Official Python client for the [GCON](https://github.com/briton-data/gcon-sdk/blob/main/README.md) API. It submits jobs, follows their progress, and reads the receipt for each result.
+Official Python client for the [GCON](../../README.md) API. It submits jobs, follows their progress, and reads the receipt for each result.
 
 - Python 3.8 or newer
 - One dependency: `requests`
@@ -52,7 +52,7 @@ print(receipt["assurance"]["level"])    # "verified"
 print(receipt["assurance"]["reasons"])  # what drove the verdict
 ```
 
-Act on a result only when `receipt["assurance"]["level"]` is `"verified"`. The other levels are described in the [README](https://github.com/briton-data/gcon-sdk/blob/main/README.md#the-assurance-verdict).
+Act on a result only when `receipt["assurance"]["level"]` is `"verified"`. The other levels are described in the [README](../../README.md#the-assurance-verdict).
 
 ## Job options
 
@@ -81,7 +81,7 @@ client.cancel_job(submitted["job_id"])
 client.retry_job(submitted["job_id"])
 ```
 
-For a replicated job, replicas agree only if their printed output is identical, or within the `atol` / cosine `threshold` you set. The [README](https://github.com/briton-data/gcon-sdk/blob/main/README.md#run-it-on-two-machines-and-compare-ai-and-gpu-work) explains what is compared. A disputed job still has status `completed`, so check `job["verification"]["outcome"]` (`"agreed"`, `"disputed"` or `"unavailable"`) before using the result.
+For a replicated job, replicas agree only if their printed output is identical, or within the `atol` / cosine `threshold` you set. The [README](../../README.md#run-it-on-two-machines-and-compare-ai-and-gpu-work) explains what is compared. A disputed job still has status `completed`, so check `job["verification"]["outcome"]` (`"agreed"`, `"disputed"` or `"unavailable"`) before using the result.
 
 ## Workflows
 
