@@ -10,6 +10,7 @@ When a job runs on a machine you don't control, GCON gives you back a signed rec
 </p>
 
 <p align="center">
+  <a href="https://gcon-web.vercel.app/">Website</a> ·
   <a href="#problems-gcon-solves">Problems it solves</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-a-receipt-looks-like">Receipts</a> ·
@@ -52,7 +53,7 @@ You need an account and an API key. You can work from the website or from a term
 
 ### From the website
 
-1. Choose **Get Started** on website and create your account.
+1. Open the [GCON website](https://gcon-web.vercel.app/), choose **Get Started** and create your account.
 2. Open **Submit Job**. Enter a job name and the command to run. Optionally set minimum GPU memory, minimum CPU cores, or the number of verification workers.
 3. Choose **Submit job**, then open the job to follow its status.
 4. Open **Evidence** to read the receipt and the checks for each successful job.
