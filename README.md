@@ -6,37 +6,45 @@
 </h1>
 
 <p align="center">
-GCON helps compute operators coordinate workloads, capture execution evidence, and verify what happened—so they can investigate failures, establish trust, and make operational decisions with greater confidence.
+When a job runs on a machine you don't control, GCON gives you back a signed record of what actually ran, where, and what came out.
 </p>
 
 <p align="center">
-  <a href="#the-problem">The problem</a> ·
-  <a href="#what-gcon-does">What GCON does</a> ·
+  <a href="#problems-gcon-solves">Problems it solves</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-a-receipt-looks-like">Receipts</a> ·
+  <a href="#what-gcon-does-not-claim">Limits</a> ·
   <a href="#status">Status</a>
 </p>
 
 ---
 
-## The problem
+## Problems GCON solves
 
-When a job runs on a machine you do not operate, you get an output and a log line. Nothing ties that output to the exact command that ran, the machine that ran it, or the limits it ran under. If a result is wrong, or a machine misbehaves, there is no record to check.
+**The job says success. Was it your code, on the machine you chose?**
+Every finished job returns a receipt: fingerprints (hashes) of the command, the code version and the result, plus the worker that ran it and its signature. GCON re-checks the signatures each time you read a receipt and reports one verdict.
 
-GCON attaches that record to the result. Every successful job comes back with a receipt: the hash of the command and of the output, the node that ran it, runtime and resource measurements, and signatures. GCON re-checks those signatures each time you read a receipt and reports a single verdict.
+**Same model, two GPUs, two slightly different answers.**
+Run the job on two or more workers and GCON compares what they print. You set how much difference is normal for floating-point math (`atol`, or a cosine-similarity threshold). If they still disagree, the job comes back marked disputed, with each worker's result attached. [How](#run-it-on-two-machines-and-compare-ai-and-gpu-work).
 
-## What GCON does
+**A worker died halfway through.**
+Every attempt is recorded. The job moves to another worker, up to a retry limit, and a late answer from the abandoned attempt cannot overwrite the new one. If the coordinator restarts, unfinished jobs pick up again.
 
-| Capability | What it does | Availability |
-|---|---|---|
-| **Orchestration** | Queues jobs, picks a suitable free worker, retries when a worker drops, and chains jobs into workflows. You say what to run; GCON decides where. | Available |
-| **Execution** | Runs the command on a worker node and measures runtime, CPU, memory and GPU use. A job can require a GPU, GPU memory or CPU cores. | Available |
-| **Verification** | For jobs where a wrong answer is costly, runs the same job on several independent nodes and compares the results. | Available|
-| **Evidence and receipts** | Records every successful run as a stored receipt: hashes of the command and output, the node, timing and signatures. | Automatic |
-| **Assurance** | Combines the signature checks, the node's own signature, policy limits and replica agreement into one verdict per receipt. | Included with each receipt |
-| **Proof** | Independent proof of what happened on a job. | Not available yet |
+**You clicked twice, or your script retried.**
+Send an `Idempotency-Key` and a repeat returns the original job. Submit the same command again without saying so and GCON refuses until you confirm the rerun.
 
-Jobs submitted through the API are only dispatched to workers that declare sandboxed execution, and the receipt records the execution backend the node reports. Each organization sees only its own jobs and receipts. Connections between GCON components are encrypted and mutually authenticated.
+**Your code is running on a machine you don't control.**
+Jobs submitted through the API are only dispatched to workers that declare sandboxed execution, and the receipt records the execution backend the worker reports. Each organization sees only its own jobs and receipts. Connections between GCON components are encrypted and mutually authenticated.
+
+**You want to check a receipt without asking GCON.**
+`gcon-verify` re-checks a receipt on your own machine. [How](#check-a-result-yourself).
+
+## What GCON does not claim
+
+- A receipt is the worker's signed statement, backed by GCON's own signature. It does not prove the GPU physically did the computation. That needs hardware attestation or zero-knowledge proofs, which GCON does not offer yet.
+- Two workers agreeing means they matched each other, not that the answer is right.
+- GCON picks free workers that meet your requirements. It cannot yet put each replica on a different chip maker.
+- GCON's own signature can only be checked by GCON. The worker's signature can be checked by anyone who has that worker's public key.
 
 ## Quick start
 
