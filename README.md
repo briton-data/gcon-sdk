@@ -31,7 +31,7 @@ GCON attaches that record to the result. Every successful job comes back with a 
 |---|---|---|
 | **Orchestration** | Queues jobs, picks a suitable free worker, retries when a worker drops, and chains jobs into workflows. You say what to run; GCON decides where. | Available |
 | **Execution** | Runs the command on a worker node and measures runtime, CPU, memory and GPU use. A job can require a GPU, GPU memory or CPU cores. | Available |
-| **Verification** | For jobs where a wrong answer is costly, runs the same job on several independent nodes and compares the results. | Optional |
+| **Verification** | For jobs where a wrong answer is costly, runs the same job on several independent nodes and compares the results. | Available|
 | **Evidence and receipts** | Records every successful run as a stored receipt: hashes of the command and output, the node, timing and signatures. | Automatic |
 | **Assurance** | Combines the signature checks, the node's own signature, policy limits and replica agreement into one verdict per receipt. | Included with each receipt |
 | **Proof** | Independent proof of what happened on a job. | Not available yet |
