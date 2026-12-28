@@ -114,6 +114,13 @@ class GconClient:
         """Enrollment attempts recorded for this node."""
         return self._request("GET", f"/nodes/{node_id}/enrollment-history")
 
+    def get_node_public_key(self, node_id: str) -> Dict[str, Any]:
+        """The signing key a worker registered: {"node_id", "algorithm", "public_key_pem"}. Available for your own
+        workers and any worker that ran one of your jobs (404 otherwise). Save `public_key_pem` to a file to check a
+        receipt with `gcon-verify --key`. This key comes from GCON's registry, so it shows the signature matches what
+        GCON has on file, not who operates the worker."""
+        return self._request("GET", f"/nodes/{node_id}/public-key")
+
     # ------------------------------------------------------------
     # Jobs
     # ------------------------------------------------------------
