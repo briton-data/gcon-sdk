@@ -81,7 +81,7 @@ client.cancel_job(submitted["job_id"])
 client.retry_job(submitted["job_id"])
 ```
 
-For a replicated job, replicas agree only if their printed output is identical, or within the `atol` / cosine `threshold` you set. The [README](https://github.com/briton-data/gcon-sdk/blob/main/README.md#run-it-on-two-machines-and-compare-ai-and-gpu-work) explains what is compared. A disputed job still has status `completed`, so check `job["verification"]["outcome"]` (`"agreed"`, `"disputed"` or `"unavailable"`) before using the result.
+For a replicated job, replicas agree only if their printed output is identical, or within the `atol` / cosine `threshold` you set. The [README](https://github.com/briton-data/gcon-sdk/blob/main/README.md#run-it-on-two-machines-and-compare-ai-and-gpu-work) explains what is compared. The dashboard's Submit Job page has the same choice under Advanced, as Compare results. A disputed job still has status `completed`, so check `job["verification"]["outcome"]` (`"agreed"`, `"disputed"` or `"unavailable"`) before using the result.
 
 ## Workflows
 
