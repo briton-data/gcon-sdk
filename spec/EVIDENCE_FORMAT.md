@@ -52,6 +52,7 @@ The node signs the payload with its own Ed25519 private key.
 | `status` | Outcome as the node saw it. |
 | `timestamp` | When the node produced the result. |
 | `execution_backend` | Optional. `docker` or `subprocess`. |
+| `hardware` | Optional. What the node says it ran on: `vendor`, `name`, `runtime` (for example `CUDA 12.2`), `driver`, `memory_mb`, `count`, `cpu_arch`, and `source` (`detected` by the node, or `declared` by its operator). The node's own claim, like `execution_backend`. |
 
 A verifier checks the payload exactly as stored. Later minor versions may add optional fields without breaking receipts that lack them.
 
@@ -68,6 +69,7 @@ In `jcs` payloads every value must be a string, an integer in the range ±(2^53 
 
 - Algorithm: Ed25519. The signature is the base64 of the 64-byte signature over the canonical payload bytes.
 - A key embedded in a receipt proves **only that the record was not altered after signing**. It does not prove who signed, because anyone can generate a keypair. To establish identity, compare it with the **registered public key**, the key the node enrolled with.
+- A GCON service may return the key a node registered (`GET /nodes/{node_id}/public-key`, for the caller's own nodes and any node that ran the caller's jobs). A key obtained this way is as trustworthy as that service: it shows the signature matches the service's records, not who operates the node. For an independent check, obtain the key from the node's operator.
 - A verifier must fail closed when no registered key is available, unless the caller explicitly asks for an integrity-only check and the result says so.
 
 ## 6. Verification procedure
