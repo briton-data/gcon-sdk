@@ -15,12 +15,14 @@ def _sha(text):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def _receipt(node, output, key=None):
+def _receipt(node, output, key=None, hardware=None):
     key = key or Ed25519PrivateKey.generate()
     pem = key.public_key().public_bytes(serialization.Encoding.PEM,
                                         serialization.PublicFormat.SubjectPublicKeyInfo).decode()
     payload = {"job_id": "j1", "node_id": node, "job_spec_hash": _sha(COMMAND), "output_hash": _sha(output),
                "status": "success", "timestamp": "2026-12-17T10:00:00+00:00"}
+    if hardware is not None:
+        payload["hardware"] = hardware
     receipt = {"job_id": "j1", "agent_id": node, "status": "success", "output_hash": _sha(output),
                "output": output, "issued_at": "2026-12-17T10:00:01+00:00",
                "worker_attestation": {"payload": payload, "public_key_pem": pem,
@@ -82,3 +84,14 @@ def test_cli(tmp_path):
     args += ["--key", f"a={tmp_path / 'a.pem'}", "--key", f"b={tmp_path / 'b.pem'}"]
     assert main(args) == 1
     assert main(args + ["--atol", "1e-4"]) == 0
+
+
+def test_hardware_is_shown_as_the_nodes_own_claim():
+    a, pa = _receipt("a", "0.5", hardware={"vendor": "nvidia", "name": "Tesla T4", "runtime": "CUDA 12.2"})
+    b, pb = _receipt("b", "0.5", hardware={"vendor": "amd", "name": "Instinct MI300X", "runtime": "ROCm 6.1", "source": "declared"})
+    result = verify_replicas([a, b], {"a": pa, "b": pb})
+    assert result.ok
+    line = [c for c in result.checks if c.name.startswith("hardware")][0]
+    assert "a: nvidia Tesla T4 (CUDA 12.2)" in line.detail and "b: amd Instinct MI300X (ROCm 6.1), declared by its operator" in line.detail
+    plain, key = _receipt("c", "0.5")                     # a receipt with no hardware has no such line
+    assert not [c for c in verify_receipt(plain, key).checks if c.name.startswith("hardware")]

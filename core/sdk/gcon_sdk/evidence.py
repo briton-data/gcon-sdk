@@ -152,6 +152,18 @@ def _time(value: Any) -> Optional[datetime]:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+def _hardware(receipt: dict) -> str:
+    """What the node says it ran on, as one line (it is the node's own claim)."""
+    h = _payload(receipt).get("hardware")
+    if not isinstance(h, dict):
+        return "not recorded"
+    if h.get("vendor") == "none":
+        return "cpu only" + (f" ({h['cpu_arch']})" if h.get("cpu_arch") else "")
+    text = " ".join(str(p) for p in (h.get("vendor"), h.get("name")) if p) or "unknown"
+    text += f" ({h['runtime']})" if h.get("runtime") else ""
+    return text + (", declared by its operator" if h.get("source") == "declared" else "")
+
+
 def verify_receipt(
     receipt: dict,
     registered_public_key_pem: Optional[str] = None,
@@ -237,6 +249,9 @@ def verify_receipt(
         res.add("output matches output_hash", _sha256(output) == receipt.get("output_hash"),
                 "the output on the receipt is not what the node hashed and signed")
 
+    if payload.get("hardware") is not None:
+        res.add("hardware (the node's own claim)", True, note=_hardware(receipt))
+
     signed_at = _time(payload.get("timestamp"))
     issued = receipt.get("issued_at")
     if signed_at is None:
@@ -281,6 +296,9 @@ def verify_replicas(
         res.checks.extend(Check(f"{node}: {c.name}", c.ok, c.detail) for c in one.checks)
 
     res.add("at least 2 receipts", len(receipts) >= 2, "consensus needs 2 or more")
+    if any(_payload(r).get("hardware") is not None for r in receipts):
+        res.add("hardware (each node's own claim)", True,
+                note="; ".join(f"{r.get('agent_id')}: {_hardware(r)}" for r in receipts))
     res.add("same job", len({r.get("job_id") for r in receipts}) == 1, "receipts are for different jobs")
     res.add("same command", len({_payload(r).get("job_spec_hash") for r in receipts}) == 1,
             "the nodes signed different commands")
