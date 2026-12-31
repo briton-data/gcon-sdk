@@ -10,6 +10,10 @@ When a job runs on a machine you don't control, GCON gives you back a signed rec
 </p>
 
 <p align="center">
+<b>GCON compute receipts:</b> every successful job gets a signed receipt. A receipt records what the worker reported; it does not prove the computation was correct. <a href="https://gcon-web.vercel.app/trust">What’s verified today</a>.
+</p>
+
+<p align="center">
   <a href="https://gcon-web.vercel.app/">Website</a> ·
   <a href="#problems-gcon-solves">Problems it solves</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -23,7 +27,7 @@ When a job runs on a machine you don't control, GCON gives you back a signed rec
 ## Problems GCON solves
 
 **The job says success. Was it your code, on the machine you chose?**
-Every finished job returns a receipt: fingerprints (hashes) of the command, the code version and the result, plus the worker that ran it and its signature. GCON re-checks the signatures each time you read a receipt and reports one verdict.
+Every finished job returns a receipt: fingerprints (hashes) of the command, the code version and the result, plus the worker that ran it and its signature. GCON checks the signatures when you read a receipt and reports one verdict. GCON's own signature is accepted for 24 hours; after that the receipt reads unverifiable.
 
 **Same model, two GPUs, two slightly different answers.**
 Run the job on two or more workers and GCON compares what they print. You set how much difference is normal for floating-point math (`atol`, or a cosine-similarity threshold). If they still disagree, the job comes back marked disputed, with each worker's result attached. [How](#run-it-on-two-machines-and-compare-ai-and-gpu-work).
@@ -56,7 +60,7 @@ You need an account and an API key. You can work from the website or from a term
 1. Open the [GCON website](https://gcon-web.vercel.app/), choose **Get Started** and create your account.
 2. Open **Submit Job**. Enter a job name and the command to run. Optionally set minimum GPU memory, minimum CPU cores, or the number of verification workers.
 3. Choose **Submit job**, then open the job to follow its status.
-4. Open **Evidence** to read the receipt and the checks for each successful job.
+4. Open **Receipts** to read the receipt and the checks for each successful job.
 
 Create an API key under **API Keys** when you want to use the API or the SDK.
 
@@ -216,6 +220,7 @@ Each receipt gets exactly one level. Only `verified` means every applicable chec
 | `attestation_mismatch` | The node's own signature did not check out. |
 | `disputed` | Replicas of the same job gave different results. |
 | `invalid` | GCON's signature on the receipt failed. |
+| `unverifiable` | GCON can no longer check its signature, which it accepts for 24 hours after signing. This does not mean the record changed. |
 
 Act on a result only when `receipt["assurance"]["level"]` is `"verified"`.
 
@@ -319,7 +324,7 @@ A local run cannot tell whether the two runs really used different devices, so i
 
 Alpha. SDK version 1.0.0. Interfaces may change.
 
-Proof, independent proof of what happened on a job, is not available yet. Nothing on your jobs depends on it. Every successful job still has a receipt and checks. Today a receipt is signed evidence of what the node reported, and GCON re-checks it on every read.
+Proof, independent proof of what happened on a job, is not available yet. Nothing on your jobs depends on it. Every successful job still has a receipt and checks. Today a receipt is signed evidence of what the node reported, and GCON checks it when you read it, for up to 24 hours after signing.
 
 ## Documentation
 
