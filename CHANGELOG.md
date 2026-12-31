@@ -36,5 +36,5 @@ First release on PyPI. The repository has been public since 2026-10-13.
 - `examples/` with a submit-and-check-receipt script and a replicated-job script.
 - Tests for the SDK in `core/tests/`.
 
-[Unreleased]: https://github.com/briton-data/gcon-sdk/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/briton-data/gcon-sdk/releases/tag/v1.0.0
+[Unreleased]: https://github.com/gcon-compute/gcon-sdk/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/gcon-compute/gcon-sdk/releases/tag/v1.0.0
