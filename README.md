@@ -322,7 +322,7 @@ A local run cannot tell whether the two runs really used different devices, so i
 
 ## Status
 
-Alpha. SDK version 1.0.0. Interfaces may change.
+SDK version 1.0.0. Interfaces may change.
 
 Proof, independent proof of what happened on a job, is not available yet. Nothing on your jobs depends on it. Every successful job still has a receipt and checks. Today a receipt is signed evidence of what the node reported, and GCON checks it when you read it, for up to 24 hours after signing.
 
